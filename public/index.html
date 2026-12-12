@@ -23,7 +23,7 @@
 
   <!-- Fonts -->
   <link rel="stylesheet" href="/tokens.css?v=4">
-  <link rel="stylesheet" href="/app.css?v=21">
+  <link rel="stylesheet" href="/app.css?v=23">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 </head>
@@ -35,14 +35,31 @@
 <!-- ===== MAIN APP ===== -->
 <div id="app" class="app">
   <nav class="navbar" role="navigation" aria-label="Navigation principale">
-    <div class="navbar-brand"><img class="brand-mark" src="/brand/leketia-mark.webp" alt="" width="48" height="48"> leketia</div>
+    <div class="navbar-brand"><img class="brand-mark" src="/brand/leketia-mark.webp" alt="" width="56" height="31"><span class="brand-word">leketia</span></div>
     <div class="navbar-right">
-      <button class="btn btn-sm btn-ghost sync-btn" id="syncBtn" hidden onclick="App.syncTap()" aria-label="Synchroniser maintenant"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><polyline points="21 3 21 8 16 8"/><polyline points="3 21 3 16 8 16"/></svg></button>
       <button class="btn btn-sm btn-ghost share-btn" onclick="App.showShare()" aria-label="Partager"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg><span class="share-btn-label">Partager</span></button>
-      <button class="btn btn-sm btn-ghost backup-btn" id="backupBtn" onclick="App.showBackup()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Sauvegarde<span class="backup-dot" aria-hidden="true"></span>
-      </button>
+      <div class="backup-wrap" id="backupWrap">
+        <button class="btn btn-sm btn-ghost backup-btn" id="backupBtn" onclick="App.backupTap()" aria-controls="backupMenu">
+          <svg class="backup-ico-save" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <svg class="backup-ico-sync" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><polyline points="21 3 21 8 16 8"/><polyline points="3 21 3 16 8 16"/></svg>
+          Sauvegarde<span class="backup-dot" aria-hidden="true"></span>
+          <svg class="backup-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="backup-menu" id="backupMenu">
+          <div class="backup-menu-account">
+            <span class="backup-menu-initial" id="accountInitial" aria-hidden="true"></span>
+            <div>
+              <p class="account-email" id="accountEmail"></p>
+              <p class="account-sync" id="accountSync"></p>
+            </div>
+          </div>
+          <hr class="backup-menu-sep">
+          <button type="button" class="backup-menu-item" id="accountSyncNow" onclick="App.accountAction('sync')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><polyline points="21 3 21 8 16 8"/><polyline points="3 21 3 16 8 16"/></svg>Synchroniser maintenant</button>
+          <button type="button" class="backup-menu-item" onclick="App.accountAction('backup')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Ouvrir la sauvegarde</button>
+          <hr class="backup-menu-sep">
+          <button type="button" class="backup-menu-item is-danger" onclick="App.accountAction('off')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Déconnecter cet appareil</button>
+        </div>
+      </div>
     </div>
   </nav>
 
@@ -169,6 +186,7 @@
     <h2 id="backupTitle">Sauvegarde</h2>
     <p class="backup-status" id="backupStatus" role="status"></p>
     <p class="backup-explain">Ton journal vit uniquement sur cet appareil. Sauvegarde-le pour le retrouver ailleurs.</p>
+    <p class="backup-account" id="backupAccount" hidden></p>
     <div class="sync-zone" id="syncZone" hidden>
       <p class="sync-line" id="syncLine" role="status"></p>
       <button type="button" class="btn btn-primary" id="syncOn" onclick="App.syncConnect(this)">Synchroniser mes appareils</button>
@@ -298,7 +316,7 @@
 
 <script src="/idb.js?v=1"></script>
 <script src="/store.js?v=4"></script>
-<script src="/drive.js?v=6"></script>
+<script src="/drive.js?v=7"></script>
 <script src="/sync.js?v=3"></script>
 <script src="/telemetry.js?v=1"></script>
 <script src="/install-parcours.js?v=2"></script>
@@ -316,6 +334,6 @@ if (!fresh && !sessionStorage.getItem('leketia:healed')) {
   location.reload();
 } else { window.SyncMerge = SyncMerge; window.ShareCodec = ShareCodec; }
 </script>
-<script src="/app.js?v=21"></script>
+<script src="/app.js?v=23"></script>
 </body>
 </html>

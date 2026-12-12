@@ -51,7 +51,24 @@ const Drive = (() => {
     token = { value: d.access_token, expiresAt: Date.now() + (Number(d.expires_in) || 3600) * 1000, scope: String(d.scope || '') };
     try { localStorage.setItem('leketia:drive-lie', '1'); } catch { /* mémoire indisponible */ }
     setTimeout(() => window.dispatchEvent(new Event('leketia:drive-token')), 0); // l'app relève sa boîte d'arrivée
+    fetchAccount(token.value);
   }
+
+  // ---- Compte Google connecté : nom et adresse, pour savoir dans quel Drive part le journal ----
+  // Lus chez Google (about.get, permis par drive.appdata), gardés sur cet appareil seulement : jamais envoyés au serveur.
+  const readAccount = () => idbRun('meta', 'readonly', (st) => st.get('googleAccount')).catch(() => null);
+  const accountChanged = () => window.dispatchEvent(new Event('leketia:drive-account'));
+  async function fetchAccount(accessToken) {
+    try {
+      const d = await api('https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress)', accessToken);
+      const u = d && d.user;
+      if (!u || !u.emailAddress) return;
+      await idbRun('meta', 'readwrite', (st) => st.put({ email: String(u.emailAddress), name: String(u.displayName || '') }, 'googleAccount'));
+      accountChanged();
+    } catch { /* hors ligne : l'adresse déjà connue reste affichée */ }
+  }
+  // Le compte de cet appareil, ou null s'il n'est pas connecté.
+  const account = async () => (linked() ? readAccount() : null);
 
   // Sans fenêtre : jeton en mémoire, sinon échange du jeton longue durée. null si impossible.
   async function silentToken(scope = SCOPE) {
@@ -122,6 +139,8 @@ const Drive = (() => {
     await writeRefresh(null);
     token = null;
     try { localStorage.removeItem('leketia:drive-lie'); } catch { /* rien */ }
+    await idbRun('meta', 'readwrite', (st) => st.delete('googleAccount')).catch(() => {});
+    accountChanged();
   }
 
   async function api(url, accessToken, options = {}) {
@@ -246,5 +265,5 @@ const Drive = (() => {
 
   const canPublishSilently = async () => !!(await silentToken(SCOPE_PUBLISH).catch(() => null));
 
-  return { available, save, list, download, publish, update, unpublish, canPublishSilently, sendToInbox, takeInbox, linked, connect, silentToken, syncSupported, syncLinked, disconnect, api };
+  return { available, save, list, download, publish, update, unpublish, canPublishSilently, sendToInbox, takeInbox, linked, account, connect, silentToken, syncSupported, syncLinked, disconnect, api };
 })();

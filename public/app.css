@@ -952,12 +952,8 @@ body.selecting .card.is-selected { outline: 3px solid var(--accent); outline-off
 body.selecting .card.is-selected::after { background: var(--accent-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/14px no-repeat; }
 
 /* Synchro en direct */
-.sync-btn { min-height: 40px; width: 40px; padding: 0; justify-content: center; border-radius: var(--r-full); }
-.sync-btn.is-syncing svg { animation: spin 900ms linear infinite; }
-.sync-btn.is-error { color: var(--danger); }
 .pull-hint { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: 50%; translate: -50% 0; z-index: 70; padding: 6px 14px;
   font-size: 13px; font-weight: 600; background: var(--surface-elevated); border: 1px solid var(--border-light); border-radius: 999px; box-shadow: var(--shadow-card); }
-@media (prefers-reduced-motion: reduce) { .sync-btn.is-syncing svg { animation-duration: 2.5s; } }
 
 /* ===== Design system : motif des bits (écran vide) ===== */
 .empty-state .bitline { display: flex; justify-content: center; gap: 5px; margin: 14px 0 0; }
@@ -992,3 +988,50 @@ body.selecting .card.is-selected::after { background: var(--accent-fill) url("da
 .mesure-toggle { display: flex; align-items: flex-start; gap: var(--s-2); margin: var(--s-4) 0 0; font-size: 13px; color: var(--ink-secondary); cursor: pointer; }
 .mesure-toggle input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent-fill); flex: none; }
 .mesure-toggle input:disabled + span { opacity: 0.6; }
+
+/* ===== Barre du haut : logo empilé, Partager, Sauvegarde avec son menu (revue better-ui + apple-design) ===== */
+/* Logo : le mot au-dessus de la calebasse ; l'image est recadrée sur la calebasse (lignes 57 à 198 du fichier de 256 px). */
+.navbar-brand { flex-direction: column-reverse; align-items: center; gap: 1px; font-size: 17px; line-height: 1; }
+.navbar-brand .brand-mark { width: 56px; height: 31px; object-fit: cover; margin: 0; }
+.navbar-right { gap: var(--s-3); }
+.navbar .share-btn, .navbar .backup-btn { min-height: 44px; }
+@media (max-width: 420px) {
+  .navbar-right { gap: var(--s-2); }
+  .navbar .share-btn { width: 44px; padding: 0; justify-content: center; border-radius: var(--r-full); }
+}
+
+/* Sauvegarde : icône de synchro quand elle est active, flèche ▾ quand un compte Google est connecté */
+.backup-wrap { position: relative; }
+.backup-ico-sync, .backup-chevron { display: none; }
+.backup-btn.is-linked .backup-ico-save { display: none; }
+.backup-btn.is-linked .backup-ico-sync { display: inline; }
+.backup-btn.is-syncing .backup-ico-sync { animation: spin 900ms linear infinite; }
+.backup-btn.is-error .backup-ico-sync { color: var(--danger); }
+.backup-btn.has-menu .backup-chevron { display: inline; margin-left: -2px; transition: transform var(--dur-fast) var(--ease-out); }
+.backup-btn[aria-expanded="true"] .backup-chevron { transform: rotate(180deg); }
+.backup-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .backup-btn.is-syncing .backup-ico-sync { animation-duration: 2.5s; } }
+
+/* Menu : part du bouton, s'ouvre en 200 ms et se ferme en 150 ms, réversible en plein mouvement */
+.backup-menu { position: absolute; top: calc(100% + var(--s-2)); right: 0; z-index: var(--z-dropdown);
+  width: min(320px, calc(100vw - 32px)); padding: var(--s-1); border-radius: var(--r-md);
+  background: var(--surface-elevated); border: 1px solid transparent; box-shadow: var(--shadow-popover); overscroll-behavior: contain;
+  transform-origin: top right; opacity: 0; transform: scale(0.98); visibility: hidden; pointer-events: none;
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), visibility 0s linear 150ms; }
+.backup-menu.is-open { opacity: 1; transform: none; visibility: visible; pointer-events: auto;
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out), visibility 0s; }
+@media (prefers-reduced-motion: reduce) { .backup-menu, .backup-menu.is-open { transform: none; } }
+.backup-menu-account { display: grid; grid-template-columns: 32px 1fr; gap: var(--s-3); align-items: center; min-height: 56px; padding: var(--s-2) var(--s-3); }
+.backup-menu-initial { width: 32px; height: 32px; border-radius: var(--r-full); background: var(--accent-soft); color: var(--accent);
+  font: 600 14px/1 var(--font); display: flex; align-items: center; justify-content: center; }
+.backup-menu .account-email { font-size: 15px; font-weight: 600; color: var(--ink); margin: 0; overflow-wrap: break-word; }
+.backup-menu .account-sync { font-size: 13px; color: var(--ink-secondary); margin: 2px 0 0; }
+.backup-menu .account-sync.is-error { color: var(--danger); }
+.backup-menu-sep { border: 0; border-top: 1px solid var(--border-light); margin: var(--s-1) 0; }
+.backup-menu-item { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 44px; padding: 0 var(--s-3);
+  border: 0; border-radius: var(--r); background: none; color: var(--ink); font: 500 15px/1.2 var(--font); text-align: left; cursor: pointer; }
+.backup-menu-item svg { flex: none; color: var(--ink-secondary); }
+.backup-menu-item.is-danger, .backup-menu-item.is-danger svg { color: var(--danger); }
+.backup-menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .backup-menu-item:hover { background: var(--surface-sunken); } }
+.backup-account { font-size: 13px; color: var(--ink); font-weight: 600; margin: calc(-1 * var(--s-3)) 0 var(--s-4); overflow-wrap: anywhere; }

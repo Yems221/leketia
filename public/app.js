@@ -55,6 +55,7 @@ const App = (() => {
       setTimeout(() => completeXTexts().catch(() => {}), 5000); // après le démarrage, sans le ralentir
       Sync.start(); // sans fenêtre : ne fait rien tant que la synchronisation n'est pas activée sur cet appareil
       refreshSyncButton();
+      refreshAccount();
       Telemetry.start(((document.querySelector('script[src*="/app.js"]') || {}).src || '').split('v=')[1] || '');
     } catch (e) {
       document.getElementById('grid').innerHTML = '';
@@ -1525,16 +1526,19 @@ const App = (() => {
     window.addEventListener('leketia:synced', () => tabs.postMessage('synced'));
   }
 
-  // Bouton de synchro dans la barre du haut : visible quand la synchro est active, tourne pendant un passage.
+  // Bouton Sauvegarde : quand la synchro est active, son icône devient les flèches de synchro,
+  // qui tournent pendant un passage et passent en rouge en cas d'échec.
+  const heure = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   async function refreshSyncButton() {
-    const b = document.getElementById('syncBtn');
-    if (!b) return;
+    const b = document.getElementById('backupBtn');
     const linked = await Drive.syncLinked().catch(() => false);
-    b.hidden = !linked;
     const st = Sync.state();
-    b.classList.toggle('is-syncing', st.status === 'syncing');
-    b.classList.toggle('is-error', st.status === 'error');
-    b.title = st.status === 'error' ? `Synchronisation en échec : ${st.error}` : st.at ? `Synchronisé à ${new Date(st.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — toucher pour synchroniser` : 'Synchroniser';
+    const failed = linked && st.status === 'error';
+    b.classList.toggle('is-linked', linked);
+    b.classList.toggle('is-syncing', linked && st.status === 'syncing');
+    b.classList.toggle('is-error', failed);
+    b.title = !linked ? '' : failed ? `Synchronisation en échec : ${st.error}` : st.status === 'syncing' ? 'Synchronisation en cours…' : st.at ? `Synchronisé à ${heure(st.at)}` : 'Synchronisation activée';
+    if (failed) b.setAttribute('aria-label', 'Sauvegarde, synchronisation en échec'); else b.removeAttribute('aria-label');
   }
   window.addEventListener('leketia:sync-state', refreshSyncButton);
   // Journal vide : l'écran passe d'« vide » à « en cours d'arrivée » (et retour) avec l'état de la synchro.
@@ -1545,6 +1549,66 @@ const App = (() => {
     lastSyncStatus = st;
   });
   async function syncTap() { await Sync.run(); refreshSyncButton(); }
+
+  // ===== Compte Google : menu du bouton Sauvegarde =====
+  // Avec plusieurs adresses Gmail, on voit dans quel Drive part le journal.
+  // Sans compte connecté, le bouton ouvre directement la fenêtre Sauvegarde.
+  let accountKnown = false;
+  async function refreshAccount() {
+    const acc = await Drive.account().catch(() => null);
+    const btn = document.getElementById('backupBtn');
+    const line = document.getElementById('backupAccount');
+    accountKnown = !!acc;
+    btn.classList.toggle('has-menu', accountKnown);
+    line.hidden = !acc;
+    if (!acc) { closeMenu(); btn.removeAttribute('aria-expanded'); return; }
+    if (!btn.hasAttribute('aria-expanded')) btn.setAttribute('aria-expanded', 'false');
+    document.getElementById('accountInitial').textContent = ([...(acc.name || acc.email).trim()][0] || '?').toUpperCase();
+    // Une adresse trop longue passe à la ligne après le « @ », jamais au milieu d'un mot.
+    const at = acc.email.lastIndexOf('@');
+    document.getElementById('accountEmail').replaceChildren(acc.email.slice(0, at), document.createElement('wbr'), acc.email.slice(at));
+    line.textContent = `Compte Google : ${acc.email}`;
+  }
+  window.addEventListener('leketia:drive-account', refreshAccount);
+
+  async function fillAccountSync() {
+    const linked = await Drive.syncLinked().catch(() => false);
+    const st = Sync.state();
+    const el = document.getElementById('accountSync');
+    el.textContent = !linked ? 'Synchronisation non activée sur cet appareil.'
+      : st.status === 'error' ? `Synchronisation en échec : ${st.error}`
+      : st.status === 'syncing' ? 'Synchronisation en cours…'
+      : st.at ? `Synchronisé à ${heure(st.at)} sur cet appareil.`
+      : 'Synchronisation activée sur cet appareil.';
+    el.classList.toggle('is-error', linked && st.status === 'error');
+    document.getElementById('accountSyncNow').hidden = !linked;
+  }
+  const menuOpen = () => document.getElementById('backupMenu').classList.contains('is-open');
+  window.addEventListener('leketia:sync-state', () => { if (menuOpen()) fillAccountSync(); });
+
+  async function backupTap() {
+    if (!accountKnown) return showBackup();
+    if (menuOpen()) return closeMenu();
+    await fillAccountSync();
+    document.getElementById('backupMenu').classList.add('is-open');
+    document.getElementById('backupBtn').setAttribute('aria-expanded', 'true');
+  }
+  function closeMenu() {
+    document.getElementById('backupMenu').classList.remove('is-open');
+    const b = document.getElementById('backupBtn');
+    if (b.hasAttribute('aria-expanded')) b.setAttribute('aria-expanded', 'false');
+  }
+  async function accountAction(what) {
+    closeMenu();
+    if (what === 'sync') return syncTap();
+    if (what === 'backup') return showBackup();
+    const linked = await Drive.syncLinked().catch(() => false);
+    if (!(await showConfirm('Déconnecter le compte Google de cet appareil ? Ton journal reste ici et dans ton Google Drive. La synchronisation s’arrête sur cet appareil ; tes autres appareils continuent.', 'Déconnecter'))) return;
+    await Drive.disconnect();
+    refreshSyncButton();
+    toast('Compte Google déconnecté de cet appareil');
+    if (linked) Telemetry.track('sync_off');
+  }
 
   // Tirer vers le bas en haut de la liste : synchroniser (geste habituel sur téléphone).
   (() => {
@@ -2025,6 +2089,7 @@ const App = (() => {
     if (e.key === 'Escape') {
       const confirm = document.getElementById('confirmDialog');
       if (confirm.classList.contains('active')) { _closeConfirm(false); return; }
+      if (menuOpen()) { closeMenu(); document.getElementById('backupBtn').focus(); return; }
       const openModal = document.querySelector('.modal-overlay.active');
       if (openModal) {
         openModal.classList.remove('active');
@@ -2040,13 +2105,14 @@ const App = (() => {
     if (!e.target.closest('.card-menu-btn') && !e.target.closest('.actions-dropdown')) {
       document.querySelectorAll('.actions-dropdown.active').forEach(d => d.classList.remove('active'));
     }
+    if (!e.target.closest('#backupWrap')) closeMenu();
   });
 
   document.getElementById('spaceName').addEventListener('keydown', (e) => { if (e.key === 'Enter') createSpace(); });
 
   start();
 
-  return { loadSpaces, syncTap, restoreLatest, receiveInbox, syncConnect, syncNow, syncDisconnect, scopeChanged, shareOptionsChanged, stopSelecting, shareSelection, pasteLink, showShare, closeShare, setShareTab, renderShare, showBackup, closeBackup, downloadBackup, shareBackup, driveBackup, driveRestoreList, importBackup, setSpace, createSpace, showAddSpace, closeAddSpace, newCatInline, showPages, closePages, mesureChanged,
+  return { loadSpaces, syncTap, backupTap, accountAction, restoreLatest, receiveInbox, syncConnect, syncNow, syncDisconnect, scopeChanged, shareOptionsChanged, stopSelecting, shareSelection, pasteLink, showShare, closeShare, setShareTab, renderShare, showBackup, closeBackup, downloadBackup, shareBackup, driveBackup, driveRestoreList, importBackup, setSpace, createSpace, showAddSpace, closeAddSpace, newCatInline, showPages, closePages, mesureChanged,
     loadItems, showAddItem, closeAddItem, switchModalTab, fetchLinkPreview, previewPhoto, submitItem,
     showItemActions, changeStatus, deleteItem, onLinkInput,
     openEmbed, closeEmbed, shareEmbed, openMedia, openEdit, closeEdit, submitEdit, restoreItem, deleteForever,
